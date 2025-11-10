@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Prediction Result</title>
+    <style>
+        body {
+            background: #181818;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .card {
+            background: #252525;
+            padding: 20px;
+            border-radius: 10px;
+            width: 50%;
+            margin: auto;
+            box-shadow: 0px 0px 10px #333;
+        }
+        h2 { color: #00ff90; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Prediction Result</h2>
+        <p><b>Heart Disease Probability:</b> {{ prob }}%</p>
+        <p><b>Prediction:</b> {{ label }}</p>
+
+        <h3>Explanation</h3>
+        {% for line in reasoning %}
+            <p>{{ line }}</p>
+        {% endfor %}
+        <br>
+        <a href="/">← Back to Form</a>
+    </div>
+</body>
+</html>

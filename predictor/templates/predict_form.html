@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Heart Disease Prediction</title>
+    <style>
+        body {
+            background: #121212;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        input {
+            width: 100%;
+            padding: 6px;
+            margin: 6px 0;
+            border-radius: 5px;
+            border: none;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        button:hover { background-color: #45a049; }
+    </style>
+</head>
+<body>
+    <h2>Heart Disease Prediction</h2>
+    <form method="post" action="{% url 'predict_result' %}">
+        {% csrf_token %}
+        {% for feature in features %}
+            <label>{{ feature }}</label><br>
+            <input type="number" step="any" name="{{ feature }}" placeholder="Enter {{ feature }}">
+            <br>
+        {% endfor %}
+        <button type="submit">Predict</button>
+    </form>
+</body>
+</html>
