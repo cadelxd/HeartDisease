@@ -1,42 +1,135 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Heart Disease Prediction</title>
-    <style>
-        body {
-            background: #121212;
-            color: white;
-            font-family: 'Segoe UI', sans-serif;
-            padding: 20px;
-        }
-        input {
-            width: 100%;
-            padding: 6px;
-            margin: 6px 0;
-            border-radius: 5px;
-            border: none;
-        }
-        button {
-            background-color: #4CAF50;
-            color: white;
-            border: none;
-            padding: 10px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        button:hover { background-color: #45a049; }
-    </style>
-</head>
-<body>
-    <h2>Heart Disease Prediction</h2>
-    <form method="post" action="{% url 'predict_result' %}">
+{% extends "base.html" %}
+
+{% block title %}Patient Data Input{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Patient Information</h2>
+
+    <form method="post" action="{% url 'predict_result' %}" enctype="multipart/form-data" id="predictionForm">
         {% csrf_token %}
-        {% for feature in features %}
-            <label>{{ feature }}</label><br>
-            <input type="number" step="any" name="{{ feature }}" placeholder="Enter {{ feature }}">
-            <br>
-        {% endfor %}
-        <button type="submit">Predict</button>
+
+        <h3>Upload Medical Report</h3>
+        <p>Upload a medical report (PDF, TXT, DOCX, DOC). Our AI will automatically extract patient data.</p>
+        <div class="form-group">
+            <label for="medical_report">Medical Report</label>
+            <input type="file" name="medical_report" id="medical_report" accept=".pdf,.txt,.docx,.doc">
+        </div>
+
+        <button type="submit" name="upload_submit">Upload & Predict</button>
+
+        <hr class="divider">
+
+        <h3>Manual Data Entry</h3>
+        <p>Enter patient parameters manually. For categorical fields, please select the appropriate value.</p>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Age (years)</label>
+                <input type="number" name="age" step="1" placeholder="e.g., 55">
+            </div>
+
+            <div class="form-group">
+                <label>Resting Blood Pressure (trestbps, mm Hg)</label>
+                <input type="number" name="trestbps" step="1" placeholder="e.g., 130">
+            </div>
+
+            <div class="form-group">
+                <label>Serum Cholesterol (chol, mg/dl)</label>
+                <input type="number" name="chol" step="1" placeholder="e.g., 240">
+            </div>
+
+            <div class="form-group">
+                <label>Maximum Heart Rate (thalach)</label>
+                <input type="number" name="thalach" step="1" placeholder="e.g., 150">
+            </div>
+
+            <div class="form-group">
+                <label>ST Depression (oldpeak)</label>
+                <input type="number" name="oldpeak" step="any" placeholder="e.g., 1.2">
+            </div>
+
+            <div class="form-group">
+                <label>Sex</label>
+                <select name="sex">
+                    <option value="">Select</option>
+                    <option value="1">Male</option>
+                    <option value="0">Female</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Chest Pain Type (cp)</label>
+                <select name="cp">
+                    <option value="">Select</option>
+                    <option value="0">Typical Angina</option>
+                    <option value="1">Atypical Angina</option>
+                    <option value="2">Non-Anginal Pain</option>
+                    <option value="3">Asymptomatic</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Fasting Blood Sugar (fbs)</label>
+                <select name="fbs">
+                    <option value="">Select</option>
+                    <option value="1">> 120 mg/dL</option>
+                    <option value="0">≤ 120 mg/dL</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Resting ECG (restecg)</label>
+                <select name="restecg">
+                    <option value="">Select</option>
+                    <option value="0">Normal</option>
+                    <option value="1">ST-T Abnormality</option>
+                    <option value="2">Left Ventricular Hypertrophy</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Exercise-Induced Angina (exang)</label>
+                <select name="exang">
+                    <option value="">Select</option>
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Slope of ST Segment (slope)</label>
+                <select name="slope">
+                    <option value="">Select</option>
+                    <option value="0">Upsloping</option>
+                    <option value="1">Flat</option>
+                    <option value="2">Downsloping</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Number of Major Vessels (ca)</label>
+                <select name="ca">
+                    <option value="">Select</option>
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Thalassemia (thal)</label>
+                <select name="thal">
+                    <option value="">Select</option>
+                    <option value="0">Normal</option>
+                    <option value="1">Fixed Defect</option>
+                    <option value="2">Reversible Defect</option>
+                </select>
+            </div>
+        </div>
+        <br>
+        <button type="submit" name="manual_submit" class="btn-secondary">Predict</button>
     </form>
-</body>
-</html>
+</div>
+{% endblock %}

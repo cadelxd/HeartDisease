@@ -1,37 +1,92 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Prediction Result</title>
-    <style>
-        body {
-            background: #181818;
-            color: white;
-            font-family: 'Segoe UI', sans-serif;
-            padding: 20px;
-        }
-        .card {
-            background: #252525;
-            padding: 20px;
-            border-radius: 10px;
-            width: 50%;
-            margin: auto;
-            box-shadow: 0px 0px 10px #333;
-        }
-        h2 { color: #00ff90; }
-    </style>
-</head>
-<body>
-    <div class="card">
-        <h2>Prediction Result</h2>
-        <p><b>Heart Disease Probability:</b> {{ prob }}%</p>
-        <p><b>Prediction:</b> {{ label }}</p>
+{% extends "base.html" %}
 
-        <h3>Explanation</h3>
-        {% for line in reasoning %}
-            <p>{{ line }}</p>
-        {% endfor %}
-        <br>
-        <a href="/">← Back to Form</a>
+{% block title %}Prediction Results{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Prediction Results</h2>
+
+    <div class="result-box">
+        <div class="result-item">
+            <span class="result-label">Heart Disease Probability:</span>
+            <span class="result-value">{{ prob }}%</span>
+        </div>
+
+        <div class="result-item">
+            <span class="result-label">Prediction:</span>
+            <span class="result-value {% if prob > 50 %}high-risk{% else %}low-risk{% endif %}">
+                {{ label }}
+            </span>
+        </div>
     </div>
-</body>
-</html>
+    <br>
+    <div class="explanation-section">
+        <h2>Model Explanation</h2>
+        {% if reasoning %}
+        <div class="explanation-box">
+            <h4>Key Factors Influencing Prediction:</h4>
+            <ul>
+                {% for line in reasoning %}
+                <li>{{ line }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% else %}
+        <p>No SHAP explanation data available.</p>
+        {% endif %}
+    </div>
+
+    <div class="action-buttons">
+        <a href="/" class="back-link">Back to Form</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .result-box {
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 12px;
+        padding: 25px;
+        margin: 20px 0;
+    }
+
+    .result-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+
+
+    .result-label { color: #aaa; }
+
+    .result-value { font-weight: bold; }
+
+    .result-value.high-risk { color: #ff6b6b; }
+    .result-value.low-risk { color: #51cf66; }
+
+    .explanation-box {
+        background: rgba(102, 126, 234, 0.1);
+        border-left: 4px solid #667eea;
+        padding: 20px;
+        border-radius: 8px;
+    }
+
+    .explanation-box ul {
+        list-style: disc;
+        margin-left: 20px;
+    }
+
+    .explanation-box li {
+        margin-bottom: 8px;
+        color: #d0d0d0;
+    }
+
+    .back-link {
+        display: inline-block;
+        margin-top: 20px;
+    }
+</style>
+{% endblock %}
