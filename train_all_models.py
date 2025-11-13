@@ -1,8 +1,8 @@
 """
-Heart Disease Prediction — Final Training Script (with XGBoost + ANN)
---------------------------------------------------------------------
-Trains 8 ML models including XGBoost and ANN, evaluates performance,
-runs cross-validation, and saves the best-performing model, scaler, and imputer.
+Heart Disease Prediction — Final Training Script (with SMOTENC + XGBoost + ANN)
+-------------------------------------------------------------------------------
+Adds SMOTENC for class balancing, trains 8 models, calculates ROC-AUC,
+runs cross-validation, and saves best-performing model.
 """
 
 import pandas as pd
@@ -12,90 +12,111 @@ from statistics import mean, stdev
 from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import StandardScaler
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, classification_report
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score,
+    f1_score, roc_auc_score, classification_report
+)
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
 from sklearn.naive_bayes import GaussianNB
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier, VotingClassifier
+
+from imblearn.over_sampling import SMOTENC
+
 from xgboost import XGBClassifier
 from scikeras.wrappers import KerasClassifier
 from tensorflow import keras
 
 
-# ---------- Data Handling ----------
+# ---------- DATA HANDLING ----------
 def load_and_clean_data(path: str):
-    """Load dataset, clean it, impute missing values (features only), and return X, y."""
     df = pd.read_csv(path)
     df.drop_duplicates(inplace=True)
 
-    # Identify target column
-    target_col = "target" if "target" in df.columns else df.columns[-1]
-
-    # Separate features and target
+    target_col = "target"
     X = df.drop(columns=[target_col])
     y = df[target_col]
 
-    # Fit imputer only on features (not the target)
     imputer = SimpleImputer(strategy="median")
     X_imputed = pd.DataFrame(imputer.fit_transform(X), columns=X.columns)
-
-    # Save the imputer for later use in prediction
     joblib.dump(imputer, "imputer.joblib")
-    print("Imputer saved as 'imputer.joblib'")
 
+    print("Imputer saved as 'imputer.joblib'")
     return X_imputed, y
 
 
 def preprocess_data(X, y):
-    """Split data and apply standard scaling."""
-    X_train, X_test, y_train, y_test = train_test_split(
+    """Train-test split FIRST (to avoid SMOTE data leakage)."""
+    return train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=42
     )
-    scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(X_train)
-    X_test_scaled = scaler.transform(X_test)
-    return X_train_scaled, X_test_scaled, y_train, y_test, scaler
 
 
 # ---------- ANN ----------
 def build_ann_model(input_dim: int):
-    """Build and compile a simple Keras ANN model."""
     model = keras.Sequential([
         keras.layers.Input(shape=(input_dim,)),
-        keras.layers.Dense(16, activation='relu'),
-        keras.layers.Dense(1, activation='sigmoid')
+        keras.layers.Dense(16, activation="relu"),
+        keras.layers.Dense(1, activation="sigmoid")
     ])
-    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+    model.compile(optimizer="adam", loss="binary_crossentropy", metrics=["accuracy"])
     return model
 
 
-# ---------- Evaluation ----------
+# ---------- METRICS ----------
 def evaluate_model(name, model, X_test, y_test):
-    """Evaluate model performance and return key metrics."""
-    y_pred = model.predict(X_test)
-    if hasattr(y_pred, "ravel"):
-        y_pred = y_pred.ravel()
-    y_pred = np.round(y_pred).astype(int)
+    if hasattr(model, "predict_proba"):
+        y_pred_prob = model.predict_proba(X_test)[:, 1]
+    else:
+        pred = model.predict(X_test)
+        y_pred_prob = pred if pred.ndim == 1 else pred[:, 0]
+
+    y_pred = np.round(y_pred_prob)
 
     acc = accuracy_score(y_test, y_pred)
     prec = precision_score(y_test, y_pred, zero_division=0)
     rec = recall_score(y_test, y_pred, zero_division=0)
     f1 = f1_score(y_test, y_pred, zero_division=0)
+    auc = roc_auc_score(y_test, y_pred_prob)
 
     print(f"\n{name}")
     print(classification_report(y_test, y_pred, digits=3))
 
-    return {"Model": name, "Accuracy": acc, "Precision": prec, "Recall": rec, "F1-Score": f1}
+    return {
+        "Model": name,
+        "Accuracy": acc,
+        "Precision": prec,
+        "Recall": rec,
+        "F1-Score": f1,
+        "ROC-AUC": auc
+    }
 
 
-# ---------- Main ----------
+# ---------- MAIN ----------
 def main():
-    data_path = "heart.csv"
+    data_path = "heart_combined.csv"
     X, y = load_and_clean_data(data_path)
-    X_train, X_test, y_train, y_test, scaler = preprocess_data(X, y)
 
+    X_train, X_test, y_train, y_test = preprocess_data(X, y)
+
+    # ---------- SMOTENC ----------
+    categorical_features = [1,2,5,6,8,10,11,12]  # sex, cp, fbs, restecg, exang, slope, ca, thal
+
+    smote = SMOTENC(categorical_features=categorical_features, random_state=42)
+    X_train_res, y_train_res = smote.fit_resample(X_train, y_train)
+
+    print(f"SMOTENC applied: Train size before = {len(X_train)}, after = {len(X_train_res)}")
+
+    # ---------- SCALING ----------
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train_res)
+    X_test_scaled = scaler.transform(X_test)
+    joblib.dump(scaler, "scaler.joblib")
+
+    # ---------- MODELS ----------
     models = {
         "Logistic Regression": LogisticRegression(max_iter=1000),
         "Naive Bayes": GaussianNB(),
@@ -109,28 +130,29 @@ def main():
             max_depth=4,
             subsample=0.9,
             colsample_bytree=0.9,
-            eval_metric='logloss',
+            eval_metric="logloss",
             random_state=42
         ),
         "Keras ANN": KerasClassifier(
             model=build_ann_model,
-            model__input_dim=X_train.shape[1],
-            epochs=100,
+            model__input_dim=X_train_scaled.shape[1],
+            epochs=80,
             batch_size=16,
             verbose=0
         )
     }
 
-    print("Training models...\n")
+    print("\nTraining models...\n")
     results = []
 
     for name, model in models.items():
-        model.fit(X_train, y_train)
-        metrics = evaluate_model(name, model, X_test, y_test)
+        model.fit(X_train_scaled, y_train_res)
+        metrics = evaluate_model(name, model, X_test_scaled, y_test)
         results.append(metrics)
 
-    # Weighted Voting Ensemble
+    # ---------- WEIGHTED VOTING ----------
     print("\nTraining Weighted Voting Ensemble...")
+
     ensemble_estimators = [
         ("xgb", models["XGBoost"]),
         ("rf", models["Random Forest"]),
@@ -138,33 +160,34 @@ def main():
         ("lr", models["Logistic Regression"]),
         ("nb", models["Naive Bayes"])
     ]
+
     ensemble_weights = [5, 4, 3, 2, 2]
 
     voting_clf = VotingClassifier(
         estimators=ensemble_estimators,
-        voting='soft',
+        voting="soft",
         weights=ensemble_weights
     )
-    voting_clf.fit(X_train, y_train)
-    ensemble_metrics = evaluate_model("Weighted Voting Ensemble", voting_clf, X_test, y_test)
+
+    voting_clf.fit(X_train_scaled, y_train_res)
+    ensemble_metrics = evaluate_model("Weighted Voting Ensemble", voting_clf, X_test_scaled, y_test)
     results.append(ensemble_metrics)
 
-    # Summary
+    # ---------- SUMMARY ----------
     results_df = pd.DataFrame(results)
-    results_df.sort_values(by="Accuracy", ascending=False, inplace=True)
+    results_df.sort_values(by="ROC-AUC", ascending=False, inplace=True)
+
     print("\nModel Performance Summary:")
     print(results_df.to_string(index=False))
 
-    # Cross-validation on best model
     best_model_name = results_df.iloc[0]["Model"]
     best_model = voting_clf if "Voting" in best_model_name else models[best_model_name]
 
-    cv_scores = cross_val_score(best_model, X, y, cv=5, scoring='accuracy')
-    print(f"\n5-Fold CV Accuracy: {mean(cv_scores):.3f} ± {stdev(cv_scores):.3f}")
+    # 5-FOLD CV (using AUC now)
+    cv_scores = cross_val_score(best_model, X, y, cv=5, scoring="roc_auc")
+    print(f"\n5-Fold CV ROC-AUC: {mean(cv_scores):.3f} ± {stdev(cv_scores):.3f}")
 
-    # Save model and scaler
     joblib.dump(best_model, "best_heart_model.joblib")
-    joblib.dump(scaler, "scaler.joblib")
 
     print(f"\nBest Model: {best_model_name}")
     print("Model saved as 'best_heart_model.joblib'")
